@@ -233,7 +233,15 @@ COPY --from=builder /install/local/ /usr/local/
 # Playwright ships it as 0755; saying so here means a future Chromium
 # build cannot quietly turn it into a setuid binary.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN python3 -m playwright install --with-deps --no-shell chromium \
+# The driver is a node binary, and node needs libatomic1 -- which the
+# ubuntu:26.04 base image does not carry. Without it the install step
+# dies with "error while loading shared libraries: libatomic.so.1" and
+# the image is never built. Measured on the CI runner, 2026-12-03: the
+# build failed on every branch at once, so it was the base image and
+# not a change of ours. The library goes in before the driver runs,
+# because the driver is what runs first.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && python3 -m playwright install --with-deps --no-shell chromium \
     && rm -rf /var/lib/apt/lists/* \
     && chmod -R a+rX /ms-playwright \
     && find /ms-playwright -name 'chrome_sandbox' -exec chmod 0755 {} +
