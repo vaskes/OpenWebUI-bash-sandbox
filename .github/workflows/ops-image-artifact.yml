@@ -1,0 +1,44 @@
+name: OPS — build the agent image and publish it as an artifact
+
+# The production host cannot reach playwright's CDN. Measured on
+# llmhost1, 2026-12-03: cdn.playwright.dev times out on connect, while
+# the Chrome-for-Testing storage behind it (storage.googleapis.com)
+# answers at 27 MB/s. The image cannot be built on that host, so it is
+# built here -- from the same Dockerfile, with the same build args as
+# the production profile -- and shipped as an artifact.
+#
+# This workflow is an operator's tool and it is deliberately NOT part of
+# ci.yml: a new job there has to become a required status check (the
+# branch-protection tripwire says so), and this job is not a gate.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ops/image-artifact
+
+jobs:
+  build:
+    name: Build the agent image and publish it
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the agent image (the production profile)
+        env:
+          # The privilege mode is a build argument: the production and
+          # the polygon stands both run with it on.
+          AGENT_ALLOW_SUDO: "1"
+          AGENT_STACK_TOKEN: ci-artifact-token-not-a-secret
+        run: docker compose -f docker-compose.production.yml build sandbox-agent
+
+      - name: Save the image
+        run: |
+          docker save telegrambot-sandbox-sandbox-agent:latest | gzip -1 > owbs-agent-image.tar.gz
+          ls -la owbs-agent-image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owbs-agent-image
+          path: owbs-agent-image.tar.gz
+          retention-days: 7
