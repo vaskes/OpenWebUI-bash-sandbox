@@ -56,7 +56,16 @@ defect.
 - The agent's refusal names the unit that makes the ceiling. The line
   the operator reads while the container crash-loops said the mount
   "belongs to the stack and is made when the stack starts" — the rule
-  that had just cost the ceiling. It names the unit now, so the next
+  that had just cost the ceiling.
+- **The image builds again on ubuntu:26.04.** The playwright driver is
+  a node binary, and node needs `libatomic1`, which the base image does
+  not carry: the install step died with "error while loading shared
+  libraries: libatomic.so.1" and the image was never built. Measured
+  on the CI runner, 2026-12-03 — the build failed on every branch at
+  once, so it was the base image and not a change of ours. The library
+  goes in before the driver runs, because the driver is what runs
+  first. It was not only the CI: the deployment builds the same image
+  on the host. It names the unit now, so the next
   occurrence is a command and not an investigation.
 - `tests/test_boot_order_v2320.py` — 20 tests: the unit's order, the
   script's sight of a mounted workspace (with the mount table of its
