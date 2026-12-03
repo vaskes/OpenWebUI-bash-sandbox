@@ -201,15 +201,30 @@ Two things follow from the bound, and both are worth knowing:
 fact about the running kernel: after a reboot of the host the image is
 intact and nothing is mounted, so the directory the volume binds is an
 ordinary directory on the host's partition again — and a directory has
-no ceiling. The failure would be quiet: the container starts, the
-agent writes, and the host's disk fills up.
+no ceiling. The failure is loud, but it is loud in the worst way: the
+daemon starts the containers at boot, every container binds the *plain
+directory* underneath the mount, and the agent refuses to serve against
+a ceiling it was not given. The container exits, the daemon restarts
+it, and the bind is not re-made — the crash loop is permanent until
+somebody removes the container and starts it again.
 
-Two things keep it loud instead of quiet:
+Measured on the production host, 2026-12-03: the host rebooted at
+03:58, the daemon started the containers at 03:58:21, the workspace's
+filesystem was mounted at 03:58:22, and both agents crash-looped with
+443 restarts. The agent's log named the size it was looking at —
+`1933268516864 bytes, not the 4294967296 bytes that were asked for
+(4g)` — 1.76 TiB, the host's own partition. The guard was right. The
+order was wrong.
 
-* the mount is **not** put into the host's `/etc/fstab`. It belongs to
-  the stack: it is made when the stack starts, and it is made by the
-  stack's own tooling. A host's boot does not silently bring a
-  filesystem with an agent's files into the picture;
+Three things keep it loud instead of quiet:
+
+* the mount is **not** put into the host's `/etc/fstab`, but it is
+  part of the host's boot in a way that is written down: the unit
+  `tools/owbs-workspace.service` says `Before=docker.service`, so the
+  ceiling is mounted before the daemon starts the containers, and
+  `PartOf=docker.service`, so it is re-asserted when the daemon is
+  restarted. A unit in the repository is reviewable; a line in
+  `/etc/fstab` is neither;
 * the agent compares the size of the filesystem it is looking at with
   the ceiling the deployment declared (`AGENT_WORKSPACE_SIZE`), and
   **refuses to serve** when they disagree. A plain directory on the

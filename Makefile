@@ -45,12 +45,14 @@ up: check-env workspace-check ## Start the full stack in the background (refuses
 # ceiling changes -- which now GROWS the filesystem and keeps the files
 # in it. A smaller ceiling is refused: that is a human's decision.
 #
-# The mount belongs to the stack: it is made here, when the stack
-# starts, and it is deliberately not in the host's /etc/fstab. The
-# image on disk survives a reboot of the host; the mount comes back
-# with the next start of the stack. A container that comes up without
-# it refuses to serve rather than write into a plain directory, which
-# has no ceiling.
+# The mount is made here, and it is deliberately not in the host's
+# /etc/fstab. The image on disk survives a reboot of the host; the
+# mount does not, and it has to be back BEFORE the daemon starts the
+# containers -- a container that comes up without it refuses to serve
+# rather than write into a plain directory, which has no ceiling. The
+# unit that makes it, in the order that works, is
+# tools/owbs-workspace.service: install it once per host and the
+# boot takes care of the rest.
 workspace: ## Give the sandbox its workspace: a filesystem with a ceiling (needs sudo)
 	sudo bash tools/setup-workspace.sh "$(WORKSPACE_PATH)" "$(WORKSPACE_SIZE)"
 

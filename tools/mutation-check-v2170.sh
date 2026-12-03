@@ -85,8 +85,8 @@ mutate_all tools/setup-workspace.sh \
 
 echo "== a plain directory is taken for a mounted workspace =="
 mutate tools/setup-workspace.sh \
-  '[ "$target" = "$MOUNTPOINT_CANON" ] || return 0' \
-  ':' \
+  'if [ "$target" = "$MOUNTPOINT_CANON" ]; then' \
+  'if true; then' \
   "$RULE::TestTheWorkspaceIsOnDiskWithACeiling::test_a_plain_directory_is_not_a_mounted_workspace" \
   "a plain directory is not a mounted workspace"
 
@@ -315,8 +315,8 @@ mutate tools/setup-workspace.sh \
 
 echo "== the check does not read the live mount =="
 mutate tools/setup-workspace.sh \
-  '    findmnt -no OPTIONS --target "$MOUNTPOINT" 2>/dev/null || true' \
-  '    findmnt -no SOURCE --target "$MOUNTPOINT" 2>/dev/null || true' \
+  'findmnt -no OPTIONS --target "$MOUNTPOINT" 2>/dev/null || true' \
+  'findmnt -no SOURCE --target "$MOUNTPOINT" 2>/dev/null || true' \
   "$RULE::TestTheWorkspaceIsOnDiskWithACeiling::test_the_check_reads_the_live_mount_and_not_the_script" \
   "the check reads the mount that is there"
 

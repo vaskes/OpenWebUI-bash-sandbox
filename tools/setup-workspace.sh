@@ -171,7 +171,7 @@ loop_device_for_image() {
             }'
 }
 
-# The source device mounted at the mount point, if any.
+# The row of the mount table that holds the workspace.
 #
 # findmnt answers with the nearest mount that CONTAINS the path, so a
 # plain directory inside a mounted filesystem gets that filesystem too --
@@ -179,11 +179,49 @@ loop_device_for_image() {
 # partition, and findmnt would have called it "already mounted from
 # /dev/nvme0n1p4". The workspace is mounted only when the path IS the
 # target of the mount.
+#
+# And findmnt answers with ONE LINE PER MOUNT, and the workspace's path
+# can carry more than one of them: a bind that was made while the
+# filesystem was mounted carries a copy of that mount, and a mount of
+# the same device stacked on the same path prints twice. A capture that
+# holds two lines is not equal to the path, so the whole capture used
+# to be compared with the path -- and the answer was always "not
+# mounted".
+#
+# That answer is not a harmless wrong answer. A script that thinks the
+# workspace is not mounted empties the directory before it mounts (see
+# the leftovers below), and then fails to mount a filesystem that is
+# already there. Measured on the production host, 2026-12-03: the
+# workspace's files were deleted and the unit failed, on every run that
+# found the workspace already mounted.
+#
+# So the lines are walked one by one, and the LAST row whose target IS
+# the workspace's path wins: it is the topmost mount, and the topmost
+# is what the container sees. A path that is not a mount point at all
+# answers -1.
+workspace_row() {
+    local target index last=-1
+    index=0
+    while IFS= read -r target; do
+        if [ "$target" = "$MOUNTPOINT_CANON" ]; then
+            last=$index
+        fi
+        index=$((index + 1))
+    done < <(findmnt -no TARGET --target "$MOUNTPOINT" 2>/dev/null || true)
+    printf '%s' "$last"
+}
+
+# The source device mounted at the mount point, if any.
+#
+# The rows of the mount table answer in the same order for every
+# column, so the row that holds the workspace is the row that is read.
 mounted_source() {
-    local target
-    target="$(findmnt -no TARGET --target "$MOUNTPOINT" 2>/dev/null || true)"
-    [ "$target" = "$MOUNTPOINT_CANON" ] || return 0
-    findmnt -no SOURCE --target "$MOUNTPOINT" 2>/dev/null || true
+    local row
+    local -a sources=()
+    row="$(workspace_row)"
+    [ "$row" -ge 0 ] 2>/dev/null || return 0
+    mapfile -t sources < <(findmnt -no SOURCE --target "$MOUNTPOINT" 2>/dev/null || true)
+    printf '%s' "${sources[$row]:-}"
 }
 
 # The mode of the workspace's root directory, as it is right now.
@@ -209,11 +247,16 @@ WORKSPACE_MOUNT_OPTS="loop,nosuid,nodev"
 WORKSPACE_REQUIRED_OPTS="nosuid nodev"
 
 # The options the mount carries right now.
+#
+# The same row as the source above: the answer has to survive a mount
+# point that carries more than one mount.
 mounted_options() {
-    local target
-    target="$(findmnt -no TARGET --target "$MOUNTPOINT" 2>/dev/null || true)"
-    [ "$target" = "$MOUNTPOINT_CANON" ] || return 0
-    findmnt -no OPTIONS --target "$MOUNTPOINT" 2>/dev/null || true
+    local row
+    local -a options=()
+    row="$(workspace_row)"
+    [ "$row" -ge 0 ] 2>/dev/null || return 0
+    mapfile -t options < <(findmnt -no OPTIONS --target "$MOUNTPOINT" 2>/dev/null || true)
+    printf '%s' "${options[$row]:-}"
 }
 
 # Does the mount carry every option it has to carry?
@@ -572,7 +615,18 @@ fi
 # them, and they keep the host's disk busy while they are hidden. The
 # workspace is a scratchpad, so they go -- and it is said out loud,
 # because a directory that is emptied is worth a word.
-if [ -n "$(ls -A "$MOUNTPOINT" 2>/dev/null)" ]; then
+#
+# ONLY when the workspace is not mounted. When it IS mounted, the
+# directory this sees is the workspace's own root -- and emptying that
+# empties the agent's work: the session registry, everything the model
+# wrote. The leftovers live UNDER the mount, in the host's directory,
+# and they are only reachable while the filesystem is not mounted
+# there.
+#
+# Measured on the production host, 2026-12-03: a run that found the
+# workspace already mounted emptied it, and then failed to mount a
+# filesystem that was already there. The files went with it.
+if [ -z "$(mounted_source)" ] && [ -n "$(ls -A "$MOUNTPOINT" 2>/dev/null)" ]; then
     echo "setup-workspace: the directory is not empty; the leftovers of an earlier workspace are removed."
     find "$MOUNTPOINT" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
 fi

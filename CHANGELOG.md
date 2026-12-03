@@ -4,6 +4,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.32.0] - 2026-12-03
+
+The production stand came back from a reboot in a crash loop, and the
+cause was in this repository's own claim: the configuration reference
+said the workspace's mount "belongs to the stack, not to the host's
+boot". On a host where the daemon starts at boot, that sentence is the
+defect.
+
+### Fixed
+
+- **The ceiling is mounted before the daemon starts the containers.**
+  The repository ships the unit that says so,
+  `tools/owbs-workspace.service`: `Before=docker.service`,
+  `PartOf=docker.service`, `RequiresMountsFor=…`, and a oneshot that
+  stays. Measured on the production host, 2026-12-03: the host rebooted
+  at 03:58, the daemon started the containers at 03:58:21, the
+  workspace's filesystem was mounted at 03:58:22 — one second too late
+  — and both agents crash-looped with 443 restarts. The agent's own log
+  named the size it was looking at: `1933268516864 bytes, not the
+  4294967296 bytes that were asked for (4g)` — 1.76 TiB, the host's
+  own partition. The guard was right. The order was wrong.
+- **The setup script recognises a workspace that is already mounted.**
+  `findmnt` answers with one line per mount, and the workspace's path
+  can carry more than one of them: a bind made while the filesystem was
+  mounted carries a copy of that mount, and a mount of the same device
+  stacked on the same path prints twice. The capture held two lines, the
+  two lines were not equal to the path, and the script answered "not
+  mounted" every time. The mount table is walked line by line now, and
+  the topmost mount is the one that counts — that is the one the
+  container sees.
+- **A mounted workspace is never emptied.** The leftovers of an earlier
+  workspace are cleared only when the workspace is not mounted; before,
+  they were cleared always. A script that thinks the workspace is not
+  mounted empties the directory before it mounts — and the directory
+  under a mount is the agent's work, not leftovers. It emptied the
+  mounted workspace on 2026-12-03, for exactly that reason.
+
+### Docs
+
+- `docs/CONFIGURATION.md` — the claim about the host's boot is
+  corrected, and the new section "The boot order: the ceiling before
+  the daemon" says how to install the unit, what the unit's keys buy,
+  and what to do when the containers are already running against a
+  plain directory.
+- `docs/SECURITY.md` §4 — the same correction, with the measured case
+  and the number the agent logged.
+
+### Tests
+
+- The agent's refusal names the unit that makes the ceiling. The line
+  the operator reads while the container crash-loops said the mount
+  "belongs to the stack and is made when the stack starts" — the rule
+  that had just cost the ceiling. It names the unit now, so the next
+  occurrence is a command and not an investigation.
+- `tests/test_boot_order_v2320.py` — 20 tests: the unit's order, the
+  script's sight of a mounted workspace (with the mount table of its
+  own, and the agent's file still in it afterwards), the deploy's
+  order, the two documents, and the refusal.
+- `tools/mutation-check-v2320.sh` — 15 mutations, one for each of
+  those properties.
+- The sweep is 35 scripts.
+
 ## [2.31.0] - 2026-11-05
 
 The review of v2.30.0 found no blockers and two NITs. Both are closed

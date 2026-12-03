@@ -177,12 +177,13 @@ CAPTURE_PANE_LINES = CAPTURE_DEPTH_LINES
 WORKSPACE = os.environ.get("AGENT_WORKSPACE", "/workspace")
 #: The ceiling the workspace is supposed to have, when the deployment
 #: declares one. The workspace is a filesystem in a file on the host, and
-#: the mount belongs to the stack: it is made when the stack starts, and
-#: it is deliberately NOT in the host's /etc/fstab. So a container can
-#: come up against a plain directory -- after a reboot of the host, for
-#: instance -- and a plain directory has no ceiling: the agent's files
-#: would land on the host's disk instead of inside the filesystem that
-#: has the ceiling.
+#: the mount is made by the unit that runs BEFORE the docker daemon
+#: starts the containers (tools/owbs-workspace.service). It is
+#: deliberately NOT in the host's /etc/fstab. So a container can still
+#: come up against a plain directory -- when the unit is not installed,
+#: or when the daemon got there first -- and a plain directory has no
+#: ceiling: the agent's files would land on the host's disk instead of
+#: inside the filesystem that has the ceiling.
 #:
 #: The agent refuses to serve in that state. The size of the filesystem
 #: it is looking at has to be the size that was asked for, and a host's
@@ -232,8 +233,9 @@ def workspace_ceiling_state() -> tuple[bool, str]:
             False,
             f"the workspace {WORKSPACE} is a filesystem of {have} bytes, not the "
             f"{want} bytes that were asked for ({WORKSPACE_SIZE}); it is probably a "
-            "plain directory on the host's disk -- the mount belongs to the stack "
-            "and is made when the stack starts",
+            "plain directory on the host's disk -- the workspace's filesystem is "
+            "mounted by owbs-workspace.service, and that unit has to run BEFORE "
+            "the docker daemon starts the containers",
         )
     return True, f"the workspace is a filesystem of {have} bytes"
 
@@ -257,12 +259,12 @@ configure_logging(os.environ.get("AGENT_LOG_LEVEL", "INFO"))
 def enforce_workspace_ceiling() -> None:
     """Refuse to serve against a workspace that has lost its ceiling.
 
-    The mount of the workspace belongs to the stack: it is made when the
-    stack starts, and it is not in the host's /etc/fstab. A container
-    that comes up without it finds a plain directory -- and a plain
-    directory has no ceiling, so the agent's files would land on the
-    host's disk. That is a quiet failure with a loud consequence, so
-    it is refused loudly here instead.
+    The workspace's filesystem is mounted by a unit that runs before the
+    docker daemon starts the containers, and it is not in the host's
+    /etc/fstab. A container that comes up without it finds a plain
+    directory -- and a plain directory has no ceiling, so the agent's
+    files would land on the host's disk. That is a quiet failure with a
+    loud consequence, so it is refused loudly here instead.
     """
     intact, why = workspace_ceiling_state()
     if not intact:

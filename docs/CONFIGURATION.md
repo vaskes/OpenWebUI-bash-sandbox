@@ -283,17 +283,40 @@ operating system's own error. The ceiling is the whole bound: the
 sandbox cannot write more than this, and neither can the agent that
 runs in it.
 
-**The mount belongs to the stack, not to the host's boot.** The
+**The mount has to exist before Docker starts the containers.** The
 filesystem is a fact about the running kernel, not about the file:
 after a reboot of the host the image is intact and nothing is mounted,
 so the directory the volume binds is an ordinary directory on the
-host's partition again — and a directory has no ceiling. The failure
-would be quiet, which is the worst kind, so it is made loud instead:
+host's partition again — and a directory has no ceiling.
 
-* the mount is made when the stack starts (`make workspace`, or the
-  deploy script), and it is deliberately **not** written into the
-  host's `/etc/fstab` — the mount is part of the stack's lifecycle,
-  not of the host's boot;
+The failure is loud, and it is loud in the worst way. The daemon
+starts the containers at boot, every container binds the *plain
+directory* underneath the mount, the agent compares the size of what it
+is looking at with the ceiling it was promised, and **refuses to
+serve**. The container exits, the daemon restarts it, and the bind is
+not re-made: the crash loop is permanent until somebody removes the
+container and starts it again.
+
+Measured on the production host, 2026-12-03: the host rebooted at
+03:58, the daemon started the containers at 03:58:21, the workspace's
+filesystem was mounted at 03:58:22 — one second too late — and both
+agents crash-looped with 443 restarts. The agent's own log named the
+size it was looking at: `1933268516864 bytes, not the 4294967296 bytes
+that were asked for (4g)`. That is 1.76 TiB: the host's own partition.
+
+So the mount is ordered against the daemon, not left to chance:
+
+* the repository ships the unit that does it,
+  `tools/owbs-workspace.service`, and it says `Before=docker.service`
+  and `PartOf=docker.service`. The ceiling is mounted before the
+  daemon starts anything, and it is re-asserted whenever the daemon is
+  restarted;
+* the mount is still **not** written into the host's `/etc/fstab`: a
+  unit in the repository is reviewable, and a line in `/etc/fstab` is
+  neither;
+* the deploy path (`tools/recreate.sh`) keeps its own order — stack
+  down, filesystem mounted, stack up — because a deploy removes the
+  containers, and a removed container takes the mount with it;
 * the mount carries `nosuid` and `nodev` (the same boundary the
   workspace root needs — it is mode 1777 on the host's disk, and the
   privilege mode's root is the host's root);
@@ -361,6 +384,48 @@ bash tools/setup-workspace.sh --check "$AGENT_WORKSPACE_PATH" "$AGENT_WORKSPACE_
 `make up` runs the second one before it starts anything: a workspace
 that was never set up is an unbounded directory on the host's disk,
 which is exactly the hole the ceiling closes.
+
+### The boot order: the ceiling before the daemon
+
+The repository ships the unit that makes the workspace's filesystem:
+`tools/owbs-workspace.service`. It is a **template** — it names one
+machine (an environment file, a checkout, a path), and those three
+lines are the only ones a copy has to change.
+
+```bash
+sudo cp tools/owbs-workspace.service /etc/systemd/system/owbs-workspace.service
+sudo $EDITOR /etc/systemd/system/owbs-workspace.service   # the three __...__ placeholders
+sudo systemctl daemon-reload
+sudo systemctl enable --now owbs-workspace.service
+```
+
+The three placeholders are `__ENV_FILE__` (the deployment's environment
+file), `__REPO__` (the checkout of this repository) and
+`__WORKSPACE_PATH__` (where the filesystem is mounted). The size comes
+from the environment file (`AGENT_WORKSPACE_SIZE`).
+
+What the unit says is the whole point of it:
+
+| Key | What it buys |
+|-----|--------------|
+| `Before=docker.service` | the ceiling is mounted **before** the daemon starts the containers |
+| `PartOf=docker.service` | the ceiling is re-asserted whenever the daemon is restarted |
+| `RequiresMountsFor=…` | the mount point's own filesystem is there before the unit runs |
+| `Type=oneshot`, `RemainAfterExit=yes` | the unit makes the filesystem once and stays out of the way |
+
+**Do not write your own unit.** The order is the rule, and the rule
+lives in the repository so that it can be read, reviewed and tested. A
+unit that says `After=docker.service` is the exact defect of
+2026-12-03: the workspace is mounted after the containers have already
+bound the plain directory.
+
+**When the containers are already running against a plain directory.**
+The bind is captured when the container starts, so mounting the
+filesystem afterwards does not change what the container sees. The
+order that fixes it is the deploy order — remove the containers, make
+the mount, start them again: `bash tools/recreate.sh <compose-file>`.
+The unit makes the mount on the *next* boot; the recreate makes it
+now.
 
 ### Recreating the stack without losing the ceiling
 
