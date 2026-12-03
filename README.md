@@ -10,7 +10,7 @@
 [![Open WebUI: compatible](https://img.shields.io/badge/Open_WebUI-compatible-blue)](https://github.com/open-webui/open-webui)
 [![Docker Compose: v2](https://img.shields.io/badge/Docker_Compose-v2-2496ED)](https://docs.docker.com/compose/)
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](https://www.python.org/)
-[![Tests: 1316](https://img.shields.io/badge/tests-1316_total-brightgreen)](tests/)
+[![Tests: 1336](https://img.shields.io/badge/tests-1336_total-brightgreen)](tests/)
 
 > ## ⚠️ NOT MULTI-TENANT — single operator only
 >
@@ -82,7 +82,7 @@ MCP:   User ──▶ any MCP client ──▶ openapi-proxy (POST /mcp, bearer 
 - ✅ **Multi-stage Dockerfiles** — small images
 - ✅ **Python packages out of the box** — pip in the image, a wheelhouse
   for instant offline installs, and the usual suspects preinstalled
-- ✅ **1316 unit + integration tests** (stdlib `unittest`, no pytest required)
+- ✅ **1336 unit + integration tests** (stdlib `unittest`, no pytest required)
 - ✅ **CI: ruff + ruff B-rules (SAST) + gitleaks + coverage threshold**
 
 ## Quick start (60 seconds)
@@ -141,12 +141,15 @@ The minimum required before exposing this on a network:
    `sudo bash tools/setup-workspace.sh "$AGENT_WORKSPACE_PATH" "$AGENT_WORKSPACE_SIZE"`.
    The workspace is a volume over a filesystem of exactly that size —
    on disk, with a hard ceiling, and it survives a container recreate.
-   The mount belongs to the stack: `make workspace` (and the deploy
-   script) makes it when the stack starts. It is deliberately **not**
-   in the host's `/etc/fstab` — the image on disk survives a reboot of
-   the host, and the mount comes back with the next start of the stack.
-   A container that comes up without the mount **refuses to serve**
-   rather than write into a plain directory, which has no ceiling.
+   The mount is made by `make workspace` (and by the deploy script),
+   and it is deliberately **not** in the host's `/etc/fstab` — but it
+   has to be there **before** the docker daemon starts the containers,
+   because a bind captures whatever is at the path when the container
+   starts. Install the unit that says so once per host
+   (`tools/owbs-workspace.service`, `Before=docker.service`) and the
+   boot takes care of the order. A container that comes up without the
+   mount **refuses to serve** rather than write into a plain directory,
+   which has no ceiling.
 8. Pipe the JSON logs to your log aggregator.
 
 ## Architecture

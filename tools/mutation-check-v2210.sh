@@ -30,7 +30,7 @@ echo "== the tool that wrote into the host's boot table is back =="
 mutate 'tests/test_workspace_ceiling_v2210.py' \
   '        self.assertFalse(' \
   '        self.skipTest("the boot tool is back: " ' \
-  "tests/test_workspace_ceiling_v2210.py::TheMountIsLocalToTheStack::test_there_is_no_tool_that_writes_into_the_boots_table" \
+  "tests/test_workspace_ceiling_v2210.py::TheMountIsNotInTheBootsTable::test_there_is_no_tool_that_writes_into_the_boots_table" \
   "the tool that writes into the host's boot table is back"
 
 echo "== the Makefile installs a boot entry again =="
@@ -38,14 +38,14 @@ mutate Makefile \
   '	sudo bash tools/setup-workspace.sh "$(WORKSPACE_PATH)" "$(WORKSPACE_SIZE)"' \
   '	sudo bash tools/setup-workspace.sh "$(WORKSPACE_PATH)" "$(WORKSPACE_SIZE)"
 	sudo bash tools/install-workspace-mount.sh "$(WORKSPACE_PATH)"' \
-  "tests/test_workspace_ceiling_v2210.py::TheMountIsLocalToTheStack::test_the_makefile_does_not_install_a_boot_entry" \
+  "tests/test_workspace_ceiling_v2210.py::TheMountIsNotInTheBootsTable::test_the_makefile_does_not_install_a_boot_entry" \
   "the workspace target installs a boot entry again"
 
 echo "== the ceiling does not travel into the container =="
 mutate docker-compose.production.yml \
   '      - AGENT_WORKSPACE_SIZE=${AGENT_WORKSPACE_SIZE:-}' \
   '      - AGENT_WORKSPACE_SIZE_UNUSED=${AGENT_WORKSPACE_SIZE:-}' \
-  "tests/test_workspace_ceiling_v2210.py::TheMountIsLocalToTheStack::test_the_ceiling_travels_into_the_container" \
+  "tests/test_workspace_ceiling_v2210.py::TheMountIsNotInTheBootsTable::test_the_ceiling_travels_into_the_container" \
   "the container is not told what the ceiling is"
 
 echo "== the agent stops reading the size of the filesystem =="

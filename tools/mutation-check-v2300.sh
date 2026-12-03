@@ -33,7 +33,7 @@ mutation_require_green "$TESTS"
 
 echo "== the release notes name a sweep that is not the sweep =="
 mutate CHANGELOG.md \
-  'The sweep is 34' \
+  'The sweep is 35' \
   'The sweep is 26' \
   "$TESTS::TestTheReleaseNotesCountTheSweep::test_the_number_it_names_is_the_number_on_disk" \
   "the release notes name a number of scripts that is not the real one"

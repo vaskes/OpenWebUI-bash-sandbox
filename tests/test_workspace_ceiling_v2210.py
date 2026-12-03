@@ -1,11 +1,12 @@
-"""The workspace's mount is local to the stack, and the agent refuses a
-workspace that has lost its ceiling.
+"""The workspace's mount is not in the host's boot table, and the agent
+refuses a workspace that has lost its ceiling.
 
 Two claims, and both of them are about the quiet failure:
 
-* the mount is made when the stack starts, and it is **not** written
-  into the host's `/etc/fstab` — the host's boot does not silently
-  bring a filesystem with an agent's files into the picture;
+* the mount is **not** written into the host's `/etc/fstab` — a line
+  there is not reviewable. What orders the mount is a unit that the
+  repository ships (`tools/owbs-workspace.service`, before the daemon
+  starts the containers), and that one is;
 * a container that comes up without the mount finds a plain directory,
   and a plain directory has no ceiling. The agent compares the size of
   the filesystem it is looking at with the ceiling the deployment
@@ -41,9 +42,11 @@ def _code_lines(text: str) -> list[str]:
     return out
 
 
-class TheMountIsLocalToTheStack(unittest.TestCase):
-    """Nothing in the repository puts the workspace into the host's
-    boot: the mount belongs to the stack's lifecycle."""
+class TheMountIsNotInTheBootsTable(unittest.TestCase):
+    """Nothing in the repository puts the workspace into the host's boot
+    TABLE. The order is carried by a unit instead — the mount is made
+    before the daemon starts the containers, and a unit in the
+    repository is reviewable."""
 
     def test_there_is_no_tool_that_writes_into_the_boots_table(self) -> None:
         self.assertFalse(

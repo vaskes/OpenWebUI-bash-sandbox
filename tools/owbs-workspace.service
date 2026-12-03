@@ -1,0 +1,57 @@
+[Unit]
+Description=The sandbox workspace's filesystem (the ceiling the agent is promised)
+Documentation=file:///__REPO__/docs/CONFIGURATION.md
+# The ceiling has to exist BEFORE the docker daemon starts the
+# containers.
+#
+# The named volume binds a host path, and a bind captures whatever is at
+# that path at the moment the volume is mounted into the container. If
+# the workspace filesystem is not mounted yet, the bind captures the
+# plain directory underneath it -- the host's own disk -- and the agent
+# then sees a filesystem of 1.9 TB instead of the 4 GiB it was promised.
+# It refuses to serve (the v2.21.0 guard doing its job), the container
+# exits, docker restarts it, and the bind is not re-made: the crash loop
+# is permanent until somebody removes the container and starts it again.
+#
+# Measured on the production host, 2026-12-03: the host rebooted, both
+# agents crash-looped with 443 restarts and exit 2, and the agent's own
+# log named the size it was looking at -- 1933268516864 bytes, where
+# 4294967296 bytes had been asked for. The units that were installed
+# then said "After=docker.service" and "Requires=docker.service": the
+# workspace was mounted one second AFTER the daemon had started the
+# containers, and the containers had already captured the directory.
+#
+# So the order is: mount the ceiling, then let the daemon bring the
+# containers up. This unit needs no docker for that (the setup script
+# only needs losetup and mount), and it must not wait for the daemon --
+# waiting for it is what lost the ceiling on 2026-12-03.
+Before=docker.service
+# When the daemon is restarted, the ceiling is re-asserted in the same
+# transaction -- and again before the daemon comes back up.
+PartOf=docker.service
+# The mount point's own filesystem (the host's partition) has to be
+# there before the unit runs.
+RequiresMountsFor=__WORKSPACE_PATH__
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The workspace is an ext4 filesystem in a file of a fixed size, and the
+# file has to be mounted before the agent can use it. Without this the
+# stack comes up against a plain directory on the host's disk: the agent
+# refuses to serve (that is the v2.21.0 guard doing its job), and the
+# stack looks broken until somebody logs in and mounts it by hand.
+#
+# The script is idempotent: if the filesystem is already mounted it says
+# so, re-asserts the mode and the mount options, and leaves the files
+# alone. It never empties a mounted workspace -- the directory under a
+# mount is the agent's work, not leftovers.
+#
+# The three placeholders below are the three lines a copy has to change:
+# the deployment's environment file, the checkout of this repository,
+# and the workspace's path. The size comes from the environment file.
+ExecStart=/bin/bash -c 'set -a; . __ENV_FILE__; set +a; exec bash __REPO__/tools/setup-workspace.sh "${AGENT_WORKSPACE_PATH:-__WORKSPACE_PATH__}" "${AGENT_WORKSPACE_SIZE:-4g}"'
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target
