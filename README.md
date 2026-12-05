@@ -12,6 +12,22 @@
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](https://www.python.org/)
 [![Tests: 1357](https://img.shields.io/badge/tests-1357_total-brightgreen)](tests/)
 
+> ## ⚠️ Active development is discontinued
+>
+> Active development of this project is **discontinued**. Project
+> maintenance is passed to **Qwen-Flash-Next**.
+>
+> The last release is **v2.33.0** ("the ceiling has a boot owner"),
+> 2026-12-06 — deployed and verified on both stands. Everything the new
+> maintainer needs is written down in
+> **[docs/HANDOVER-QWEN-FLASH-NEXT.md](docs/HANDOVER-QWEN-FLASH-NEXT.md)**:
+> what was done, what was **not** done, what is left in the todo, the
+> runbook, and the traps.
+>
+> The repository itself keeps working: a change that arrives here is still
+> held to the same suite (1357 tests), the same 36 mutation scripts and
+> the same 13 required checks.
+
 > ## ⚠️ NOT MULTI-TENANT — single operator only
 >
 > This stack assumes **one operator controls the Open WebUI instance and
@@ -34,6 +50,27 @@
 > [Limitations → Single trust boundary](#single-trust-boundary-by-design-not-by-accident).
 
 ---
+
+## Latest release
+
+**v2.33.0 — "the ceiling has a boot owner"** · 2026-12-06 ·
+[release notes](https://github.com/vaskes/OpenWebUI-bash-sandbox/releases/tag/v2.33.0) ·
+[tag](https://github.com/vaskes/OpenWebUI-bash-sandbox/tree/v2.33.0)
+
+> **Active development is discontinued.** Project maintenance is passed to
+> **Qwen-Flash-Next**. See
+> [docs/HANDOVER-QWEN-FLASH-NEXT.md](docs/HANDOVER-QWEN-FLASH-NEXT.md).
+
+The sandbox's workspace has a **ceiling**: a filesystem of a declared size
+that the agent is promised and checks. On 2026-12-05 the production host
+came back from a reboot with the bot's agent crash-looping 263 times — the
+ceiling was not mounted, so the container bound the host's 1.8 TB partition
+and the agent refused to serve. The cause was this repository's own
+procedure: the unit that owns the ceiling at boot was installed **by hand**,
+under **one name**, for **two deployments that share the host**, and the
+second installation overwrote the first. The ceiling now has an owner whose
+name comes from the workspace's path, and the deploy path installs that
+owner itself.
 
 ## Why this exists
 
