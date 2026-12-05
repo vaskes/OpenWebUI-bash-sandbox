@@ -140,14 +140,14 @@ mutate docs/SECURITY.md \
 
 echo "== the refusal does not name the unit =="
 mutate_all agent_api.py \
-  'owbs-workspace.service' \
+  'workspace_unit_name()' \
   'the workspace unit' \
   "$RULE::TestTheRefusalNamesTheFix::test_the_refusal_names_the_unit" \
   "the refusal names the unit"
 
 echo "== the refusal states the old rule again =="
 mutate agent_api.py \
-  "mounted by owbs-workspace.service, and that unit has to run BEFORE " \
+  "mounted by {workspace_unit_name()}, and that unit has to run BEFORE " \
   "the mount belongs to the stack and is made when the stack starts, and " \
   "$RULE::TestTheRefusalNamesTheFix::test_the_refusal_does_not_state_the_old_rule" \
   "the refusal does not state the old rule"

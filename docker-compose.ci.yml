@@ -77,6 +77,11 @@ services:
       # a workspace that is a plain directory (because a container was
       # removed and took the mount with it) is refused instead of served.
       - AGENT_WORKSPACE_SIZE=${AGENT_WORKSPACE_SIZE:-1g}
+      # The unit that mounts this deployment's workspace at boot. The
+      # CI's runner has no systemd and never reboots, so it installs no
+      # unit -- but the name is still handed over, so the agent's
+      # refusal names the same unit a real deployment would install.
+      - AGENT_WORKSPACE_UNIT=${AGENT_WORKSPACE_UNIT:-}
       # INFO, not WARNING: the deploy job reads the logs to prove they
       # are JSON, and the access log is INFO by nature.
       - AGENT_LOG_LEVEL=INFO

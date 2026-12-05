@@ -635,7 +635,10 @@ jobs:
           AGENT_READ_ONLY: "false"
         run: |
           set -euo pipefail
-          bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
+          # The runner has no systemd and never reboots a host, so the
+          # ceiling gets no boot owner here. The deploy path on a host
+          # installs it (tools/install-workspace-unit.sh).
+          AGENT_SKIP_WORKSPACE_UNIT=1 bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
           timeout 300 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" ci-sandbox-agent 2>/dev/null)" = healthy ]; do sleep 3; done' \
             || { echo "::error::the agent never became healthy"; docker compose -f docker-compose.ci.yml logs sandbox-agent; exit 1; }
 
@@ -738,7 +741,10 @@ jobs:
           AGENT_CAP_DROP: SYS_ADMIN
         run: |
           set -euo pipefail
-          bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
+          # The runner has no systemd and never reboots a host, so the
+          # ceiling gets no boot owner here. The deploy path on a host
+          # installs it (tools/install-workspace-unit.sh).
+          AGENT_SKIP_WORKSPACE_UNIT=1 bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
           timeout 300 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" ci-sandbox-agent 2>/dev/null)" = healthy ]; do sleep 3; done' \
             || { echo "::error::the agent never became healthy"; docker compose -f docker-compose.ci.yml logs; exit 1; }
 
@@ -792,7 +798,10 @@ jobs:
           AGENT_READ_ONLY: "false"
         run: |
           set -euo pipefail
-          bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
+          # The runner has no systemd and never reboots a host, so the
+          # ceiling gets no boot owner here. The deploy path on a host
+          # installs it (tools/install-workspace-unit.sh).
+          AGENT_SKIP_WORKSPACE_UNIT=1 bash tools/recreate.sh docker-compose.ci.yml sandbox-agent
           timeout 300 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" ci-sandbox-agent 2>/dev/null)" = healthy ]; do sleep 3; done' \
             || { echo "::error::the agent never became healthy"; docker compose -f docker-compose.ci.yml logs; exit 1; }
 
@@ -852,7 +861,7 @@ jobs:
   mutation-checks:
     name: Mutation checks (the tripwires can still go red)
     runs-on: ubuntu-26.04
-    # The sweep is 35 scripts, and each one runs a slice of the suite
+    # The sweep is 36 scripts, and each one runs a slice of the suite
     # against a deliberately broken tree. Measured on a full sweep:
     # ~25-30 minutes. The old limit of 30 was already at the edge, and
     # a job that is killed by its own timeout leaves a MUTATION in the

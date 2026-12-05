@@ -16,6 +16,10 @@ COMPOSE := docker compose
 # the two cannot drift apart.
 WORKSPACE_PATH ?= /opt/owbs-workspace
 WORKSPACE_SIZE ?= 4g
+# The deployment's own environment file. The unit that owns the ceiling
+# at boot is installed from it, and it is where the unit's name is
+# written back -- the agent names the unit in its refusal.
+ENV_FILE ?= $(CURDIR)/.env
 
 .PHONY: help build up down logs ps restart test test-cov mutation lint format clean health check-env workspace workspace-check
 
@@ -82,7 +86,7 @@ ps: ## Show service status
 # filesystem mounted, stack up, and tools/recreate.sh is that order in
 # one place. It needs root: the mount does.
 restart: check-env ## Recreate all containers, with the workspace's ceiling (needs sudo)
-	AGENT_WORKSPACE_PATH="$(WORKSPACE_PATH)" AGENT_WORKSPACE_SIZE="$(WORKSPACE_SIZE)" bash tools/recreate.sh docker-compose.yml
+	AGENT_WORKSPACE_PATH="$(WORKSPACE_PATH)" AGENT_WORKSPACE_SIZE="$(WORKSPACE_SIZE)" AGENT_ENV_FILE="$(ENV_FILE)" bash tools/recreate.sh docker-compose.yml
 
 test: ## Run the unit test suite (stdlib unittest runner; needs requirements-dev.txt)
 	@python3 -m unittest discover -s tests -v

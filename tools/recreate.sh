@@ -51,7 +51,38 @@ fi
 #    is checked and re-asserted, a mount that went away is made again.
 sudo bash tools/setup-workspace.sh "$WORKSPACE_PATH" "$WORKSPACE_SIZE"
 
-# 3. Start on the filesystem that has the ceiling.
+# 3. Give the ceiling a boot owner.
+#
+# The unit that mounts the workspace's filesystem BEFORE the daemon
+# starts the containers is what makes the ceiling survive a reboot.
+# Measured on the production host, 2026-12-05: a host that rebooted
+# without one brought the stack up against a plain directory, the agent
+# refused to serve, and the container crash-looped 263 times before
+# anybody looked.
+#
+# The installer names the unit after the workspace's path, so two
+# deployments on one host have two units and neither takes the other's
+# away -- the failure of 2026-12-05 was one name for two deployments.
+#
+# AGENT_ENV_FILE is the deployment's own environment file: the unit
+# reads the workspace's path and size from it, and the installer writes
+# the unit's name back into it, because the agent names the unit in its
+# refusal.
+#
+# AGENT_SKIP_WORKSPACE_UNIT=1 is for a runner with no systemd -- the
+# CI's containers, which never boot a host and never reboot one.
+if [ -n "${AGENT_ENV_FILE:-}" ]; then
+    sudo bash tools/install-workspace-unit.sh "$PWD" "$AGENT_ENV_FILE" "$WORKSPACE_PATH"
+elif [ "${AGENT_SKIP_WORKSPACE_UNIT:-0}" = "1" ]; then
+    echo "recreate.sh: AGENT_SKIP_WORKSPACE_UNIT=1 -- the ceiling gets no boot owner here."
+else
+    echo "recreate.sh: AGENT_ENV_FILE is not set -- the ceiling gets no boot owner." >&2
+    echo "recreate.sh: the next reboot of this host brings the stack up against a" >&2
+    echo "recreate.sh: plain directory, and the agent refuses to serve until it is fixed." >&2
+    exit 5
+fi
+
+# 4. Start on the filesystem that has the ceiling.
 if [ "$#" -eq 0 ]; then
     docker compose -f "$COMPOSE_FILE" up -d --build
 else
