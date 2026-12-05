@@ -225,6 +225,20 @@ Three things keep it loud instead of quiet:
   `PartOf=docker.service`, so it is re-asserted when the daemon is
   restarted. A unit in the repository is reviewable; a line in
   `/etc/fstab` is neither;
+* **the second occurrence, and what it cost.** Measured on the
+  production host, 2026-12-05: the host rebooted at 20:11 MSK, the
+  daemon started the containers at 20:12, and the bot's sandbox agent
+  crash-looped **263** times. The ceiling was not mounted, because the
+  unit that mounts it had been installed by hand under ONE name for TWO
+  deployments that share the host: the second installation overwrote the
+  first, and the bot's workspace was left with no unit at all. The
+  repair of 2026-12-03 fixed the ORDER but not the OWNERSHIP, and a
+  repair that is not in the deploy path is a repair the next deployment
+  undoes. Since v2.33.0 the unit is installed by
+  `tools/install-workspace-unit.sh` — its name comes from the
+  workspace's path, so two deployments have two units — and
+  `tools/recreate.sh` installs it as part of the deploy, so a
+  deployment cannot exist without a boot owner for its ceiling;
 * the agent compares the size of the filesystem it is looking at with
   the ceiling the deployment declared (`AGENT_WORKSPACE_SIZE`), and
   **refuses to serve** when they disagree. A plain directory on the

@@ -123,6 +123,11 @@ services:
       # filesystem it is looking at and refuses to serve against a plain
       # directory, which has no ceiling at all.
       - AGENT_WORKSPACE_SIZE=${AGENT_WORKSPACE_SIZE:-}
+      # The unit that mounts this deployment's workspace at boot. The
+      # installer (tools/install-workspace-unit.sh) writes the name into
+      # the environment file; the agent names it in its refusal, because
+      # the operator reads that line while the container crash-loops.
+      - AGENT_WORKSPACE_UNIT=${AGENT_WORKSPACE_UNIT:-}
       - AGENT_SESSIONS_FILE=/workspace/.agent-sessions.json
       - AGENT_LOG_LEVEL=${AGENT_LOG_LEVEL:-INFO}
       # How much text one command may return. 32k..1024k.

@@ -1,5 +1,5 @@
 [Unit]
-Description=The sandbox workspace's filesystem (the ceiling the agent is promised)
+Description=The sandbox workspace's filesystem (the ceiling the agent is promised) for __WORKSPACE_PATH__
 Documentation=file:///__REPO__/docs/CONFIGURATION.md
 # The ceiling has to exist BEFORE the docker daemon starts the
 # containers.
