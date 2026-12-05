@@ -31,22 +31,12 @@ TESTS=tests/test_deploy_order_v2280.py
 mutation_require_green "$TESTS"
 
 echo "== the mount is made after the stack is started =="
+# The mutation starts the stack one line before the mount: the file then
+# says "up -d --build" before "setup-workspace.sh", and the order the
+# rule names is broken in the file itself -- not in a copy of it.
 mutate tools/recreate.sh \
-  'sudo bash tools/setup-workspace.sh "$WORKSPACE_PATH" "$WORKSPACE_SIZE"
-
-# 3. Start on the filesystem that has the ceiling.
-if [ "$#" -eq 0 ]; then
-    docker compose -f "$COMPOSE_FILE" up -d --build
-else
-    docker compose -f "$COMPOSE_FILE" up -d --build "$@"
-fi' \
-  '# 3. Start on the filesystem that has the ceiling.
-if [ "$#" -eq 0 ]; then
-    docker compose -f "$COMPOSE_FILE" up -d --build
-else
-    docker compose -f "$COMPOSE_FILE" up -d --build "$@"
-fi
-sudo bash tools/setup-workspace.sh "$WORKSPACE_PATH" "$WORKSPACE_SIZE"' \
+  'sudo bash tools/setup-workspace.sh "$WORKSPACE_PATH" "$WORKSPACE_SIZE"' \
+  'docker compose -f "$COMPOSE_FILE" up -d --build; sudo bash tools/setup-workspace.sh "$WORKSPACE_PATH" "$WORKSPACE_SIZE"' \
   "$TESTS::TestTheOrderIsRemoveMountStart::test_the_order_is_remove_mount_start" \
   "the mount is made after the stack has started"
 
@@ -66,7 +56,7 @@ mutate tools/recreate.sh \
 
 echo "== make restart recreates the stack in one command =="
 mutate Makefile \
-  'AGENT_WORKSPACE_PATH="$(WORKSPACE_PATH)" AGENT_WORKSPACE_SIZE="$(WORKSPACE_SIZE)" bash tools/recreate.sh docker-compose.yml' \
+  'AGENT_WORKSPACE_PATH="$(WORKSPACE_PATH)" AGENT_WORKSPACE_SIZE="$(WORKSPACE_SIZE)" AGENT_ENV_FILE="$(ENV_FILE)" bash tools/recreate.sh docker-compose.yml' \
   'AGENT_WORKSPACE_PATH="$(WORKSPACE_PATH)" $(COMPOSE) up -d --build --force-recreate' \
   "$TESTS::TestTheMakefileFollowsTheRule::test_restart_goes_through_the_order" \
   "make restart recreates the containers in one command"

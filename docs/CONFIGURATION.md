@@ -8,6 +8,7 @@ are set in `docker-compose.yml` unless noted otherwise.
 | Env var                | Default                                  | Description                                                    |
 |------------------------|------------------------------------------|----------------------------------------------------------------|
 | `AGENT_WORKSPACE`      | `/workspace`                              | Path the agent considers its writable surface. It is a volume over a filesystem with a ceiling — see `AGENT_WORKSPACE_SIZE`. |
+| `AGENT_WORKSPACE_UNIT` | (empty)                                    | The unit that mounts this deployment's workspace at boot. Written by `tools/install-workspace-unit.sh`; the agent names it in its refusal. |
 | `AGENT_SESSIONS_FILE`  | `/workspace/.agent-sessions.json`         | Where the per-session registry is persisted.                   |
 | `AGENT_TOKEN`          | (empty → 503)                             | Bearer token. Mirrored from `OPENAPI_PROXY_TOKEN`. Required.   |
 | `AGENT_INBOUND_TOKEN`  | = the proxy's token                       | Bearer token the **agent** accepts on its own doors. Set it to a different value to keep the operator's stack token out of the container the model runs in — see [docs/SECURITY.md](SECURITY.md), "The sandbox is not a boundary". |
@@ -392,17 +393,41 @@ The repository ships the unit that makes the workspace's filesystem:
 machine (an environment file, a checkout, a path), and those three
 lines are the only ones a copy has to change.
 
+**Install it with the installer, not by hand:**
+
 ```bash
-sudo cp tools/owbs-workspace.service /etc/systemd/system/owbs-workspace.service
-sudo $EDITOR /etc/systemd/system/owbs-workspace.service   # the three __...__ placeholders
-sudo systemctl daemon-reload
-sudo systemctl enable --now owbs-workspace.service
+sudo bash tools/install-workspace-unit.sh \
+    "$(pwd)" /opt/telegrambot/.env.sandbox /opt/telegrambot/sandbox-workspace
 ```
 
-The three placeholders are `__ENV_FILE__` (the deployment's environment
-file), `__REPO__` (the checkout of this repository) and
-`__WORKSPACE_PATH__` (where the filesystem is mounted). The size comes
+The installer fills the three placeholders (`__ENV_FILE__` — the
+deployment's environment file, `__REPO__` — the checkout of this
+repository, `__WORKSPACE_PATH__` — where the filesystem is mounted),
+writes the unit into `/etc/systemd/system/`, enables it, starts it and
+then checks that the workspace really is a mount point. The size comes
 from the environment file (`AGENT_WORKSPACE_SIZE`).
+
+**The unit's name comes from the workspace's path**, so a host that
+carries more than one deployment has one unit per deployment:
+
+| Deployment | Workspace | Unit |
+|---|---|---|
+| the bot's sandbox | `/opt/telegrambot/sandbox-workspace` | `owbs-workspace-telegrambot.service` |
+| the OpenWebUI stack | `/opt/OpenWebUI-bash-sandbox/sandbox-workspace` | `owbs-workspace-openwebui-bash-sandbox.service` |
+
+This is not a detail. Measured on the production host, **2026-12-05**:
+the host rebooted, the bot's sandbox agent crash-looped **263 times**,
+and the cause was that the unit had been installed by hand under ONE
+name for BOTH deployments — the second installation overwrote the first,
+and the bot's workspace was left with no unit at all. The installer
+refuses to take a unit that belongs to another workspace, and the deploy
+path (`tools/recreate.sh`) installs the unit, so a deployment cannot
+exist without a boot owner for its ceiling.
+
+The installer also writes the unit's name into the environment file
+(`AGENT_WORKSPACE_UNIT`), which the compose hands to the agent: the
+agent's refusal names the unit that makes the ceiling, because the
+operator reads that line while the container crash-loops.
 
 What the unit says is the whole point of it:
 

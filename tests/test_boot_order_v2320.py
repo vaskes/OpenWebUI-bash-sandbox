@@ -492,7 +492,7 @@ class TestTheRefusalNamesTheFix(unittest.TestCase):
     def test_the_refusal_names_the_unit(self) -> None:
         text = (ROOT / "agent_api.py").read_text(encoding="utf-8")
         self.assertIn(
-            "owbs-workspace.service",
+            "workspace_unit_name()",
             text,
             "the agent's refusal does not name the unit that makes the "
             "ceiling -- the operator reads this line while the container "

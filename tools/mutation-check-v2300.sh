@@ -32,9 +32,16 @@ TESTS=tests/test_release_hygiene_v2300.py
 mutation_require_green "$TESTS"
 
 echo "== the release notes name a sweep that is not the sweep =="
+# The pattern names the SENTENCE, not the number in it: the changelog
+# carries one claim per section, so a pattern with the number in it
+# finds the oldest section that has one and breaks the claim of a
+# release that is not the newest -- the test stays green and the
+# mutation becomes decoration without anything saying so. With the
+# number out of the pattern, the first occurrence is the newest
+# section's own claim, and "36" becomes "136".
 mutate CHANGELOG.md \
-  'The sweep is 35' \
-  'The sweep is 26' \
+  '- The sweep is ' \
+  '- The sweep is 1' \
   "$TESTS::TestTheReleaseNotesCountTheSweep::test_the_number_it_names_is_the_number_on_disk" \
   "the release notes name a number of scripts that is not the real one"
 

@@ -4,6 +4,58 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.33.0] - 2026-12-06
+
+The same defect, the second time. The repair of v2.32.0 fixed the
+**order** of the mount — the ceiling is mounted before the daemon
+starts the containers — and left the **ownership** of it outside the
+repository: the unit was installed by hand, on one host, under one
+name.
+
+### Fixed
+
+- **The ceiling has a boot owner, and the deploy installs it.**
+  Measured on the production host, 2026-12-05: the host rebooted at
+  20:11 MSK, the daemon started the containers at 20:12, and the bot's
+  sandbox agent crash-looped 263 times. The workspace's filesystem was
+  not mounted, so the named volume bound a plain directory on the host's
+  1.8 TB partition and the agent refused to serve — the v2.21.0 guard
+  doing its job, against a stack that had been brought up wrong. The
+  cause was this repository's own procedure: the unit had been
+  installed by hand under ONE name for TWO deployments that share the
+  host, the second installation overwrote the first, and the bot's
+  workspace was left with no unit at all.
+  - `tools/install-workspace-unit.sh` — the installer, in the
+    repository. The unit's **name comes from the workspace's path**, so
+    two deployments on one host have two units and neither takes the
+    other's away. It refuses to overwrite a unit that belongs to
+    another workspace, and it refuses an environment file that names
+    another one. It enables the unit, starts it, and then checks that
+    the workspace really is a mount point.
+  - `tools/recreate.sh` — the deploy installs the unit, between making
+    the ceiling and starting the stack, and refuses to go on without one
+    (exit 5). A runner with no systemd says so out loud
+    (`AGENT_SKIP_WORKSPACE_UNIT=1`) instead of skipping it silently.
+  - The agent's **refusal names the unit** that makes the ceiling. The
+    installer writes the name into the environment file
+    (`AGENT_WORKSPACE_UNIT`), the compose hands it over, and the
+    refusal says "mounted by *&lt;unit&gt;*". The operator reads that
+    line while the container crash-loops, and it has to say what to do.
+
+### Tests
+
+- `tests/test_boot_order_v2330.py` — 21 tests: the name comes from the
+  path, two deployments get two units, the installer refuses another
+  workspace's unit and another workspace's environment file, it
+  enables and starts the unit and checks that the workspace is a mount
+  point, it writes the name into the environment file (and replaces a
+  stale one), the deploy installs it before the stack starts and
+  refuses to go on without a boot owner, the refusal names the unit,
+  and the two documents name the measured case.
+- `tools/mutation-check-v2330.sh` — 19 mutations, one for each of those
+  properties.
+- The sweep is 36 scripts.
+
 ## [2.32.0] - 2026-12-03
 
 The production stand came back from a reboot in a crash loop, and the

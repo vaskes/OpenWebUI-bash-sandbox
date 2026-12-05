@@ -189,6 +189,13 @@ WORKSPACE = os.environ.get("AGENT_WORKSPACE", "/workspace")
 #: it is looking at has to be the size that was asked for, and a host's
 #: partition is a different size.
 WORKSPACE_SIZE = os.environ.get("AGENT_WORKSPACE_SIZE", "")
+#: The unit that mounts this deployment's workspace on the host. Its name
+#: depends on the deployment -- one host can carry more than one, and
+#: each of them has its own workspace -- so the deployment says which
+#: one it is: tools/install-workspace-unit.sh writes the name into the
+#: environment file, and the compose hands it over. Without the name the
+#: refusal names the rule and the tool that installs the unit.
+WORKSPACE_UNIT = os.environ.get("AGENT_WORKSPACE_UNIT", "").strip()
 
 #: How far the filesystem may differ from the ceiling that was asked
 #: for. ext4 keeps a few percent for itself, so this is a band and not
@@ -209,6 +216,20 @@ def _parse_size(text: str) -> int | None:
     if not raw.isdigit():
         return None
     return int(raw) * multiplier
+
+
+def workspace_unit_name() -> str:
+    """The unit that mounts this deployment's ceiling, for the refusal.
+
+    The operator reads this line while the container crash-loops, so it
+    has to say what to do and not only what is wrong.
+    """
+    if WORKSPACE_UNIT:
+        return WORKSPACE_UNIT
+    return (
+        "the deployment's own owbs-workspace-<name>.service unit "
+        "(tools/install-workspace-unit.sh installs it)"
+    )
 
 
 def workspace_ceiling_state() -> tuple[bool, str]:
@@ -234,7 +255,7 @@ def workspace_ceiling_state() -> tuple[bool, str]:
             f"the workspace {WORKSPACE} is a filesystem of {have} bytes, not the "
             f"{want} bytes that were asked for ({WORKSPACE_SIZE}); it is probably a "
             "plain directory on the host's disk -- the workspace's filesystem is "
-            "mounted by owbs-workspace.service, and that unit has to run BEFORE "
+            f"mounted by {workspace_unit_name()}, and that unit has to run BEFORE "
             "the docker daemon starts the containers",
         )
     return True, f"the workspace is a filesystem of {have} bytes"
