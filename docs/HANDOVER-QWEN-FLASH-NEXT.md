@@ -54,7 +54,9 @@ Two properties of this project are **design decisions, not gaps**:
 ## 2. The state of the stands
 
 Measured 2026-12-05/06, after the v2.33.0 deploy. Both stands live on
-**llmhost1** (`ssh -p 12007 root@85.136.112.144`).
+**the lab's production host** (`llmhost1`). The address, the port and the
+credentials are **not** in this repository — they belong to the operator's
+private ops channel, and the next maintainer gets them there.
 
 | | production | polygon (the test stand) |
 |---|---|---|
