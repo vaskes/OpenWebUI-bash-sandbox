@@ -11,6 +11,7 @@ an AI code-reviewer, and a human operator.
 - **Network infrastructure** — Vaskes
 - **Human testing** — Vaskes
 - **Deployment & integration** — Vaskes
+- **Active maintainer** — Qwen-3.8-Flash-Next
 
 ## Acknowledgements
 
